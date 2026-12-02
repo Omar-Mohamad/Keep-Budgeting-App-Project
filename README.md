@@ -18,10 +18,9 @@
 4. [Security & Privacy Model](#security--privacy-model)
 5. [Data Model & Workbook Schema](#data-model--workbook-schema)
 6. [Tech Stack](#tech-stack)
-7. [Screenshots](#screenshots)
-8. [Local Installation & Setup](#local-installation--setup)
-9. [Known Limitations & Future Work](#known-limitations--future-work)
-10. [Team Credits](#team-credits)
+7. [Local Installation & Setup](#local-installation--setup)
+8. [Known Limitations & Future Work](#known-limitations--future-work)
+9. [Team Credits](#team-credits)
 
 ---
 
@@ -149,22 +148,6 @@ Each annual workbook (`Budget_<Year>_<Currency>.xlsx`) is structured to remain h
 - **Icons:** Lucide React
 - **Authentication & Cloud API:** Microsoft Authentication Library (MSAL) & Microsoft Graph API (`Files.ReadWrite.AppFolder`)
 - **Deployment & CDN:** Cloudflare Pages ([`keep-budgeting-app.pages.dev`](https://keep-budgeting-app.pages.dev/))
-
----
-
-## Screenshots
-
-> *Note: Replace the placeholder paths below with captured screenshots stored in a `docs/screenshots/` folder in your repository before final submission.*
-
-| Landing & Privacy Overview | Dashboard & Monthly Analytics |
-| :---: | :---: |
-| ![Landing Page](docs/screenshots/landing-page.png) | ![Dashboard](docs/screenshots/dashboard.png) |
-| *Privacy-first landing page & Microsoft sign-in* | *Net remaining balance, cashflow bars & category breakdown* |
-
-| Onboarding & Currency Setup | OneDrive AppFolder Sandbox |
-| :---: | :---: |
-| ![Onboarding](docs/screenshots/onboarding.png) | ![OneDrive Workbook](docs/screenshots/onedrive-workbook.png) |
-| *Currency selection & starting rollover initialization* | *Generated `.xlsx` workbook inside `OneDrive/Apps/Keep`* |
 
 ---
 
