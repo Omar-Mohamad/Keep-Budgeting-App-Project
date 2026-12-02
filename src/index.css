@@ -1,25 +1,54 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap");
 @import "tailwindcss";
 
 @theme {
-  --color-keep-mint: #E8F5E9;
-  --color-keep-mint-text: #1B5E20;
-  --color-keep-rose: #FFEBEE;
-  --color-keep-rose-text: #B71C1C;
-  --color-keep-ice: #E3F2FD;
-  --color-keep-ice-text: #0D47A1;
-  --color-keep-slate: #F1F3F4;
-  --color-keep-slate-text: #202124;
+  --font-sans:
+    "Inter", "Plus Jakarta Sans", "IBM Plex Sans Arabic", system-ui,
+    -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --color-income-bg: #e8f5e9;
+  --color-income: #1b5e20;
+  --color-spend-bg: #ffebee;
+  --color-spend: #b71c1c;
+  --color-save-bg: #e3f2fd;
+  --color-save: #0d47a1;
+  --color-slate-bg: #f1f3f4;
+  --color-ink: #202124;
 }
 
-:root {
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  color: #202124;
-  background-color: #FAFAFA;
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: #fafbfb;
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: #e3f2fd;
+  }
 }
 
-body {
-  margin: 0;
-  padding: 0;
-  min-height: 100vh;
-  -webkit-font-smoothing: antialiased;
+.num {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.shimmer {
+  background: linear-gradient(90deg, #eceff1 25%, #f6f8f9 50%, #eceff1 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.grid-bg {
+  background-image: radial-gradient(#d9dee1 1px, transparent 1px);
+  background-size: 22px 22px;
 }

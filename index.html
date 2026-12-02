@@ -2,25 +2,109 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <meta name="theme-color" content="#202124" />
-    <meta name="description" content="Privacy-first personal budgeting web application on Microsoft OneDrive" />
-    <link rel="manifest" href="/manifest.json" />
-    <title>Keep — Privacy-First Budgeting</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <meta name="apple-mobile-web-app-title" content="Keep" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024'%3E%3Crect width='1024' height='1024' rx='245' fill='%23202124'/%3E%3Cg stroke='%23fff' stroke-width='96' stroke-linecap='round' stroke-linejoin='round' fill='none'%3E%3Cpath d='M366 292V732M366 512L650 298M366 512L672 742'/%3E%3C/g%3E%3Ccircle cx='690' cy='262' r='60' fill='%234ADE80'/%3E%3Ccircle cx='366' cy='342' r='26' fill='%23202124'/%3E%3Cpath d='M357 358L375 358L387 424L345 424Z' fill='%23202124' stroke='%23202124' stroke-width='8' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/icons/apple-touch-icon.png"
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <script>
-      // Register PWA service worker
-      if ('serviceWorker' in navigator && import.meta.env?.PROD) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js').catch((err) => {
-            console.warn('[PWA] ServiceWorker registration failed:', err);
-          });
-        });
-      }
+      (function () {
+        const lang =
+          localStorage.getItem("keep_lang_v1") === "ar" ? "ar" : "en";
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+      })();
     </script>
+    <title>Keep</title>
+  </head>
+  <body style="background-color: #f8fafc; margin: 0">
+    <div id="root">
+      <div
+        style="
+          display: grid;
+          place-items: center;
+          min-height: 100vh;
+          font-family: system-ui, sans-serif;
+          color: #475569;
+          font-size: 14px;
+        "
+      >
+        Loading Keep…
+      </div>
+    </div>
+
+    <script>
+      function showStartupError(label, detail) {
+        var root = document.getElementById("root");
+        if (root && root.textContent.indexOf("Loading Keep") !== -1) {
+          root.innerHTML =
+            "<pre style='padding:16px;color:#b91c1c;white-space:pre-wrap;font-size:12px;'>" +
+            label +
+            ": " +
+            detail +
+            "</pre>";
+        }
+      }
+
+      window.addEventListener(
+        "error",
+        function (e) {
+          if (e.target && e.target.tagName === "SCRIPT") {
+            showStartupError(
+              "Module load failed",
+              e.target.src || "unknown script",
+            );
+          } else {
+            showStartupError(
+              "Script error",
+              e.message || "Failed to execute app bundle",
+            );
+          }
+        },
+        true,
+      );
+
+      window.addEventListener("unhandledrejection", function (e) {
+        var reason =
+          e.reason && (e.reason.stack || e.reason.message || String(e.reason));
+        showStartupError(
+          "Startup rejection",
+          reason || "Unknown promise rejection",
+        );
+      });
+
+      setTimeout(function () {
+        showStartupError(
+          "Startup timeout",
+          "App bundle did not mount within 8s. Check network/service worker or App.tsx initial render.",
+        );
+      }, 8000);
+    </script>
+
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
