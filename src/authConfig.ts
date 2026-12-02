@@ -35,5 +35,4 @@ export const msalConfig: Configuration = {
 
 export const graphScopes = {
   scopes: ["User.Read", "Files.ReadWrite.AppFolder"],
-  prompt: "select_account",
 };

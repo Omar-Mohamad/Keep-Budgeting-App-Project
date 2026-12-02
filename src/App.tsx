@@ -1,7 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Layers, X, Trash2, Loader2 } from "lucide-react";
 import { useMsal } from "@azure/msal-react";
-import { InteractionStatus } from "@azure/msal-browser";
+import {
+  InteractionRequiredAuthError,
+  InteractionStatus,
+} from "@azure/msal-browser";
 import { graphScopes } from "./authConfig";
 import {
   DEFAULT_YEAR,
@@ -166,6 +169,36 @@ export default function App({
     accounts[0] ??
     instance.getAllAccounts()[0] ??
     null;
+
+  const [needsReauth, setNeedsReauth] = useState(false);
+
+  useEffect(() => {
+    if (activeAccount) {
+      if (
+        instance.getActiveAccount()?.homeAccountId !==
+        activeAccount.homeAccountId
+      ) {
+        instance.setActiveAccount(activeAccount);
+      }
+      saveOfflineSession(activeAccount);
+    }
+  }, [activeAccount, instance]);
+
+  const isAuthInteractionError = useCallback((error: unknown): boolean => {
+    if (error instanceof InteractionRequiredAuthError) return true;
+    if (!error || typeof error !== "object") return false;
+
+    const err = error as {
+      errorCode?: string;
+      name?: string;
+      message?: string;
+    };
+    const combined = `${err.name ?? ""} ${err.errorCode ?? ""} ${err.message ?? ""}`;
+    return /no_account|interaction_required|login_required|consent_required|invalid_grant|token_renewal_error|monitor_window_timeout/i.test(
+      combined,
+    );
+  }, []);
+
   const offlineSession = getOfflineSession();
   const hasExistingAccount = activeAccount !== null || offlineSession !== null;
 
@@ -288,6 +321,15 @@ export default function App({
   }, []);
 
   const flushPendingChanges = useCallback(async () => {
+    const acct =
+      instance.getActiveAccount() ??
+      accounts[0] ??
+      instance.getAllAccounts()[0] ??
+      null;
+    if (acct && !instance.getActiveAccount()) {
+      instance.setActiveAccount(acct);
+    }
+
     if (isFlushing.current || !navigator.onLine || queuedRef.current === 0) {
       return;
     }
@@ -308,6 +350,8 @@ export default function App({
           activeCurrency,
         );
 
+        setNeedsReauth(false);
+
         if (status.webUrl && !snapshot.webUrl) {
           const withUrl = { ...ledgerRef.current, webUrl: status.webUrl };
           ledgerRef.current = withUrl;
@@ -321,6 +365,9 @@ export default function App({
 
       setSync(navigator.onLine ? "synced" : "offline");
     } catch (error) {
+      if (isAuthInteractionError(error)) {
+        setNeedsReauth(true);
+      }
       console.error("Failed to flush queued changes:", error);
       setSync(navigator.onLine ? "error" : "offline");
     } finally {
@@ -329,6 +376,15 @@ export default function App({
   }, [instance, updateQueued]);
 
   const verifyOneDriveSetup = useCallback(async () => {
+    const acct =
+      instance.getActiveAccount() ??
+      accounts[0] ??
+      instance.getAllAccounts()[0] ??
+      null;
+    if (acct && !instance.getActiveAccount()) {
+      instance.setActiveAccount(acct);
+    }
+
     const activeYear = yearRef.current;
     const activeCurrency = currencyRef.current;
     const cached = getCachedLedger(activeYear, activeCurrency);
@@ -377,6 +433,9 @@ export default function App({
           activeYear,
           activeCurrency,
         );
+
+        setNeedsReauth(false);
+
         const syncedLedger =
           status.webUrl && !normalized.webUrl
             ? { ...normalized, webUrl: status.webUrl }
@@ -399,6 +458,9 @@ export default function App({
         const loaded = normalizeLedgerIds(
           await loadWorkbookData(instance, activeYear, activeCurrency),
         );
+
+        setNeedsReauth(false);
+
         const resolvedCode = (loaded.currency || activeCurrency).toUpperCase();
         setCurrency(resolvedCode);
         currencyRef.current = resolvedCode;
@@ -428,6 +490,9 @@ export default function App({
               fallbackForYear.currency,
             ),
           );
+
+          setNeedsReauth(false);
+
           setCurrency(fallbackForYear.currency);
           currencyRef.current = fallbackForYear.currency;
           setLedger(loaded);
@@ -440,6 +505,10 @@ export default function App({
         }
       }
     } catch (error) {
+      if (isAuthInteractionError(error)) {
+        setNeedsReauth(true);
+      }
+
       console.error("Failed to load OneDrive workbook:", error);
       const networkFail = isNetworkAuthError(error);
       if (cached || (networkFail && offlineSession)) {
@@ -457,13 +526,42 @@ export default function App({
     }
   }, [instance, offlineSession, updateQueued]);
 
-  const handleRetrySync = useCallback(() => {
+  const handleRetrySync = useCallback(async () => {
+    const acct =
+      instance.getActiveAccount() ??
+      accounts[0] ??
+      instance.getAllAccounts()[0] ??
+      null;
+
+    if (!acct || needsReauth) {
+      const loginHint = acct?.username ?? offlineSession?.username;
+      try {
+        await instance.acquireTokenRedirect({
+          ...graphScopes,
+          loginHint,
+        });
+      } catch {
+        await instance.loginRedirect({
+          ...graphScopes,
+          loginHint,
+        });
+      }
+      return;
+    }
+
     if (queuedRef.current > 0) {
       flushPendingChanges();
     } else {
       verifyOneDriveSetup();
     }
-  }, [flushPendingChanges, verifyOneDriveSetup]);
+  }, [
+    accounts,
+    flushPendingChanges,
+    instance,
+    needsReauth,
+    offlineSession?.username,
+    verifyOneDriveSetup,
+  ]);
 
   useEffect(() => {
     if (hasExistingAccount && !hasCheckedDrive.current) {
@@ -542,6 +640,9 @@ export default function App({
         activeYear,
         activeCurrency,
       );
+
+      setNeedsReauth(false);
+
       if (status.webUrl && !next.webUrl) {
         const withUrl = { ...ledgerRef.current, webUrl: status.webUrl };
         ledgerRef.current = withUrl;
@@ -553,6 +654,9 @@ export default function App({
       setSync("synced");
     } catch (error) {
       console.error("Failed to sync workbook; queued for retry:", error);
+      if (isAuthInteractionError(error)) {
+        setNeedsReauth(true);
+      }
       updateQueued(queuedRef.current + 1);
       setSync(navigator.onLine ? "error" : "offline");
     }
@@ -701,6 +805,9 @@ export default function App({
         const loaded = normalizeLedgerIds(
           await loadWorkbookData(instance, activeYear, targetCode),
         );
+
+        setNeedsReauth(false);
+
         setCurrency(targetCode);
         currencyRef.current = targetCode;
         setLedger(loaded);
@@ -776,6 +883,9 @@ export default function App({
         const loaded = normalizeLedgerIds(
           await loadWorkbookData(instance, nextYear, activeCurrency),
         );
+
+        setNeedsReauth(false);
+
         setYear(nextYear);
         yearRef.current = nextYear;
         setLedger(loaded);
@@ -854,7 +964,10 @@ export default function App({
   const signIn = async () => {
     setPhase("login-loading");
     try {
-      await instance.loginRedirect(graphScopes);
+      await instance.loginRedirect({
+        ...graphScopes,
+        prompt: "select_account",
+      });
     } catch (error: unknown) {
       console.error("Login redirect failed:", error);
       setPhase("login-error");
@@ -967,6 +1080,7 @@ export default function App({
     hasCheckedDrive.current = false;
     clearCachedLedger();
     clearOfflineSession();
+    setNeedsReauth(false);
     localStorage.removeItem("keep_active_year_v1");
     localStorage.removeItem("keep_active_currency_v1");
     updateQueued(0);
@@ -1230,6 +1344,34 @@ export default function App({
             </>
           )}
         </p>
+
+        {queued > 0 && (
+          <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-50 p-3 text-start text-xs text-amber-900">
+            <div className="font-semibold">
+              {isAr
+                ? `يوجد ${queued} إدخال غير متزامن`
+                : `${queued} unsynced offline ${queued === 1 ? "entry" : "entries"} pending`}
+            </div>
+            <p className="mt-1 text-amber-800">
+              {isAr
+                ? "مسح البيانات المحلية سيحذف هذه الإدخالات نهائياً. أعد تسجيل الدخول للمزامنة أولاً."
+                : "Wiping local data will permanently delete these entries. Re-authenticate to sync them to OneDrive first."}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setWipe("idle");
+                handleRetrySync();
+              }}
+              className="mt-2 inline-flex cursor-pointer items-center rounded-lg bg-ink px-3 py-1.5 text-xs font-semibold text-white"
+            >
+              {isAr
+                ? "إعادة المصادقة والمزامنة الآن"
+                : "Re-authenticate & sync now"}
+            </button>
+          </div>
+        )}
+
         <div className="mt-6 grid grid-cols-2 gap-3">
           <Btn
             variant="ghost"

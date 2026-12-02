@@ -260,25 +260,19 @@ export async function getGraphToken(
   const account = instance.getActiveAccount() ?? instance.getAllAccounts()[0];
 
   if (!account) {
-    throw new Error("No active Microsoft account found.");
+    throw new Error("no_account_error: No active Microsoft account found.");
   }
 
-  try {
-    const response = await instance.acquireTokenSilent({
-      ...graphScopes,
-      account,
-    });
-    return response.accessToken;
-  } catch (error) {
-    if (error instanceof InteractionRequiredAuthError) {
-      await instance.acquireTokenRedirect({
-        ...graphScopes,
-        account,
-      });
-      return new Promise(() => {});
-    }
-    throw error;
+  if (!instance.getActiveAccount()) {
+    instance.setActiveAccount(account);
   }
+
+  const response = await instance.acquireTokenSilent({
+    scopes: graphScopes.scopes,
+    account,
+  });
+
+  return response.accessToken;
 }
 
 export async function listWorkbooks(
@@ -1216,9 +1210,7 @@ export async function loadWorkbookData(
   const seenCats: CatKey[] = [];
   const resolveCategory = (raw: string): CatKey => {
     const normalized = normalizeCatName(raw, seenCats);
-    if (
-      !seenCats.some((c) => c.toLowerCase() === normalized.toLowerCase())
-    ) {
+    if (!seenCats.some((c) => c.toLowerCase() === normalized.toLowerCase())) {
       seenCats.push(normalized);
     }
     return normalized;
